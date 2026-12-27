@@ -9,7 +9,7 @@ terraform {
 }
 
 provider "google" {
-  project     = "home-nonprod"
-  region      = "us-central1"
+  project = var.project_id
+  region  = var.region
 }
 
