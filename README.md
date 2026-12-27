@@ -10,6 +10,8 @@ Terraform configuration for a VPC and subnet on Google Cloud, with separate stat
 | qa | `home-nonprod` | `qa.tfvars` | `qa.tfbackend` | `gs://home-nonprod-tfstate/terraform-gcp/qa/` |
 | prod | `home-prod` | `prod.tfvars` | `prod.tfbackend` | `gs://home-prod-tfstate/terraform-gcp/prod/` |
 
+Each environment has a branch of the same name, which contains only that environment's `.tfvars` and `.tfbackend` files.
+
 ## Prerequisites
 
 - Terraform 1.10.x (1.10.4 or later)
@@ -24,11 +26,12 @@ gcloud auth application-default login
 
 ## Running Terraform locally
 
-Run `init` whenever you switch environments, and always use the `.tfbackend` and `.tfvars` files for the **same** environment. Mixing them can make Terraform plan to replace another environment's resources.
+Switch to the environment's branch first. Run `init` whenever you switch environments, and always use the `.tfbackend` and `.tfvars` files for the **same** environment. Mixing them can make Terraform plan to replace another environment's resources.
 
 ### dev
 
 ```bash
+git switch dev
 terraform init -reconfigure -backend-config=dev.tfbackend
 terraform plan -var-file=dev.tfvars
 terraform apply -var-file=dev.tfvars
@@ -37,6 +40,7 @@ terraform apply -var-file=dev.tfvars
 ### qa
 
 ```bash
+git switch qa
 terraform init -reconfigure -backend-config=qa.tfbackend
 terraform plan -var-file=qa.tfvars
 terraform apply -var-file=qa.tfvars
@@ -47,6 +51,7 @@ terraform apply -var-file=qa.tfvars
 Complete the [first-time setup](#first-time-setup-for-prod) before using these commands.
 
 ```bash
+git switch prod
 terraform init -reconfigure -backend-config=prod.tfbackend
 terraform plan -var-file=prod.tfvars
 terraform apply -var-file=prod.tfvars
@@ -64,7 +69,7 @@ Each environment has its own branch. GitHub Actions uses the `.tfvars` and `.tfb
 
 | Event | What runs |
 |---|---|
-| Push to a feature branch | Plan against dev |
+| Push to a feature branch | Plan against the environment it was started from |
 | Merge to `dev` | Apply to dev |
 | Pull request into `qa` or `prod` | Plan against that environment |
 | Merge to `qa` or `prod` | Apply to that environment |
@@ -75,7 +80,25 @@ Changes move in one direction:
 feature branch → dev → qa → prod
 ```
 
-Every branch contains the variable files for all environments. Edit `qa.tfvars` or `prod.tfvars` on a feature branch like any other file, and the change takes effect when it reaches that environment's branch. Don't delete the other environments' files from a branch, because the deletion would carry over at the next merge.
+To change one environment's values, start a branch from that environment's branch and open a pull request back into it.
+
+### Promoting changes
+
+Promote through a branch started from the **target**, so that it keeps the target's own files. For dev to qa:
+
+```bash
+git fetch origin
+git switch -c promote/qa --no-track origin/qa
+git merge origin/dev
+git push -u origin promote/qa
+```
+
+Then open a pull request into `qa` and merge it with a **merge commit**, not a squash. For qa to prod, do the same with `prod` as the target and `origin/qa` as the source.
+
+- If `dev.tfvars` changed on dev, the merge reports a conflict because qa doesn't have that file. Keep it deleted: `git rm dev.tfvars && git commit --no-edit`.
+- If the change adds a variable without a default, add its value to the target's `.tfvars` on the promotion branch.
+
+### Approvals
 
 Merging applies the change straight away unless the environment has an approval rule. Add one for prod in the GitHub repo under **Settings → Environments → prod → Required reviewers**, if your GitHub plan supports it.
 
@@ -102,7 +125,7 @@ terraform providers lock -platform=linux_amd64 -platform=darwin_arm64
 
 ## First-time setup for prod
 
-The state bucket must exist before Terraform can store state in it, so the first run uses local state. The project must already exist with billing enabled.
+The state bucket must exist before Terraform can store state in it, so the first run uses local state. The project must already exist with billing enabled. Work from the `prod` branch.
 
 1. Comment out `backend "gcs" {}` in `00-backend.tf`.
 2. Create the bucket:
@@ -119,7 +142,7 @@ The state bucket must exist before Terraform can store state in it, so the first
    terraform init -migrate-state -backend-config=prod.tfbackend
    ```
 
-5. Complete the [login setup](#login-setup) for prod, then create the `prod` branch.
+5. Complete the [login setup](#login-setup) for prod. Merging the project number into `prod` starts the first apply.
 
 ## State buckets
 

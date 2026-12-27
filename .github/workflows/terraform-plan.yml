@@ -1,6 +1,6 @@
 name: Terraform plan
 
-# Feature branches are planned against dev.
+# Feature branches are planned against the environment whose files they contain.
 # Pull requests into qa or prod are planned against that environment.
 on:
   push:
@@ -19,17 +19,31 @@ concurrency:
 env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
-  ENVIRONMENT: ${{ github.base_ref || 'dev' }}
 
 jobs:
   plan:
-    name: Plan (${{ github.base_ref || 'dev' }})
+    name: Plan
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Select environment
+        env:
+          TARGET: ${{ github.base_ref }}
+        run: |
+          if [ -z "$TARGET" ]; then
+            files=(*.tfbackend)
+            if [ "${#files[@]}" -ne 1 ]; then
+              echo "::error::Expected one .tfbackend file, found: ${files[*]}. Start the branch from dev, qa or prod."
+              exit 1
+            fi
+            TARGET="${files[0]%.tfbackend}"
+          fi
+          echo "ENVIRONMENT=$TARGET" >> "$GITHUB_ENV"
+          echo "Environment: $TARGET" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: ./.github/actions/terraform-init
         with:
