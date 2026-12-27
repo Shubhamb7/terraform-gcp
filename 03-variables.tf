@@ -4,7 +4,7 @@ variable "project_id" {
 }
 
 variable "region" {
-  description = "Region for the provider and the subnet."
+  description = "Region for the provider and the subnets."
   type        = string
 }
 
@@ -18,18 +18,23 @@ variable "auto_create_subnetworks" {
   type        = bool
 }
 
-variable "subnet_name" {
-  description = "Name of the subnet."
-  type        = string
-}
-
-variable "subnet_cidr" {
-  description = "Primary IPv4 range of the subnet, in CIDR notation."
-  type        = string
+variable "private_subnets" {
+  description = "IPv4 CIDR ranges of the private subnets, named <network_name>-private-1, -2 and so on. Add new ranges at the end: the position sets the name."
+  type        = list(string)
 
   validation {
-    condition     = can(cidrnetmask(var.subnet_cidr))
-    error_message = "subnet_cidr must be a valid IPv4 CIDR range, such as 10.128.0.0/24."
+    condition     = alltrue([for cidr in var.private_subnets : can(cidrnetmask(cidr))])
+    error_message = "Every entry in private_subnets must be a valid IPv4 CIDR range, such as 10.128.0.0/24."
+  }
+}
+
+variable "public_subnets" {
+  description = "IPv4 CIDR ranges of the public subnets, named <network_name>-public-1, -2 and so on. Add new ranges at the end: the position sets the name."
+  type        = list(string)
+
+  validation {
+    condition     = alltrue([for cidr in var.public_subnets : can(cidrnetmask(cidr))])
+    error_message = "Every entry in public_subnets must be a valid IPv4 CIDR range, such as 10.128.0.0/24."
   }
 }
 
