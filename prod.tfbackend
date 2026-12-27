@@ -1,2 +1,0 @@
-bucket = "home-prod-tfstate"
-prefix = "terraform-gcp/prod"
