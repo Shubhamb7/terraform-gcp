@@ -1,0 +1,2 @@
+bucket = "home-nonprod-tfstate"
+prefix = "terraform-gcp/qa"

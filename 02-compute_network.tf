@@ -1,11 +1,11 @@
 resource "google_compute_network" "myvpc" {
-  name = "vpc1"
-  auto_create_subnetworks = false
+  name                    = var.network_name
+  auto_create_subnetworks = var.auto_create_subnetworks
 }
 
 resource "google_compute_subnetwork" "mysubnet" {
-  name          = "subnet1"
-  region        = "us-central1"
-  ip_cidr_range = "10.128.0.0/24"
+  name          = var.subnet_name
+  region        = var.region
+  ip_cidr_range = var.subnet_cidr
   network       = google_compute_network.myvpc.id
 }
