@@ -1,0 +1,43 @@
+name: Terraform apply
+
+# Each branch deploys the environment with the same name.
+on:
+  push:
+    branches: [dev, qa, prod]
+
+permissions:
+  contents: read
+  id-token: write # needed for keyless login to GCP
+
+# Never run two applies to one environment at once, and never cancel one partway through.
+concurrency:
+  group: terraform-apply-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ENVIRONMENT: ${{ github.ref_name }}
+
+jobs:
+  apply:
+    name: Apply (${{ github.ref_name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Approval rules can be added per environment in the GitHub repo settings.
+    environment: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/terraform-init
+        with:
+          environment: ${{ env.ENVIRONMENT }}
+          service_account: terraform-apply
+
+      - name: Plan
+        run: terraform plan -lock-timeout=5m -var-file="$ENVIRONMENT.tfvars" -out=tfplan
+
+      - name: Apply
+        run: terraform apply -lock-timeout=5m tfplan

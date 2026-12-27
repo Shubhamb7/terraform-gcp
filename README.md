@@ -22,7 +22,7 @@ Log in with the credentials Terraform uses:
 gcloud auth application-default login
 ```
 
-## Usage
+## Running Terraform locally
 
 Run `init` whenever you switch environments, and always use the `.tfbackend` and `.tfvars` files for the **same** environment. Mixing them can make Terraform plan to replace another environment's resources.
 
@@ -58,6 +58,48 @@ terraform apply -var-file=prod.tfvars
 grep '"prefix"' .terraform/terraform.tfstate
 ```
 
+## Branches and CI/CD
+
+Each environment has its own branch. GitHub Actions uses the `.tfvars` and `.tfbackend` files that match the branch name.
+
+| Event | What runs |
+|---|---|
+| Push to a feature branch | Plan against dev |
+| Merge to `dev` | Apply to dev |
+| Pull request into `qa` or `prod` | Plan against that environment |
+| Merge to `qa` or `prod` | Apply to that environment |
+
+Changes move in one direction:
+
+```
+feature branch → dev → qa → prod
+```
+
+Every branch contains the variable files for all environments. Edit `qa.tfvars` or `prod.tfvars` on a feature branch like any other file, and the change takes effect when it reaches that environment's branch. Don't delete the other environments' files from a branch, because the deletion would carry over at the next merge.
+
+Merging applies the change straight away unless the environment has an approval rule. Add one for prod in the GitHub repo under **Settings → Environments → prod → Required reviewers**, if your GitHub plan supports it.
+
+### Login setup
+
+The workflows log in to GCP without a stored key. A project admin sets this up once per project, after its state bucket exists and before the first run:
+
+```bash
+./scripts/setup-github-oidc.sh nonprod   # dev and qa
+./scripts/setup-github-oidc.sh prod
+```
+
+For prod, also add the project number the script prints to `.github/actions/terraform-init/action.yml`.
+
+The `terraform-plan` account is read-only. The `terraform-apply` account only works from the project's environment branches, and can change only networks and the state bucket. Grant it more roles in the script when you add other kinds of resources.
+
+### Provider updates
+
+After changing the provider version, update the lock file for both macOS and the Linux runners, then commit it:
+
+```bash
+terraform providers lock -platform=linux_amd64 -platform=darwin_arm64
+```
+
 ## First-time setup for prod
 
 The state bucket must exist before Terraform can store state in it, so the first run uses local state. The project must already exist with billing enabled.
@@ -76,6 +118,8 @@ The state bucket must exist before Terraform can store state in it, so the first
    ```bash
    terraform init -migrate-state -backend-config=prod.tfbackend
    ```
+
+5. Complete the [login setup](#login-setup) for prod, then create the `prod` branch.
 
 ## State buckets
 

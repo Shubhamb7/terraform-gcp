@@ -1,0 +1,47 @@
+name: Terraform plan
+
+# Feature branches are planned against dev.
+# Pull requests into qa or prod are planned against that environment.
+on:
+  push:
+    branches-ignore: [dev, qa, prod]
+  pull_request:
+    branches: [qa, prod]
+
+permissions:
+  contents: read
+  id-token: write # needed for keyless login to GCP
+
+concurrency:
+  group: terraform-plan-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ENVIRONMENT: ${{ github.base_ref || 'dev' }}
+
+jobs:
+  plan:
+    name: Plan (${{ github.base_ref || 'dev' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/terraform-init
+        with:
+          environment: ${{ env.ENVIRONMENT }}
+          service_account: terraform-plan
+
+      - name: Check formatting
+        run: terraform fmt -check -diff
+
+      - name: Validate
+        run: terraform validate
+
+      # The plan account can only read state, so it can't take the state lock.
+      - name: Plan
+        run: terraform plan -lock=false -var-file="$ENVIRONMENT.tfvars"
