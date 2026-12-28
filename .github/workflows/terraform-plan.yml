@@ -6,7 +6,7 @@ on:
   push:
     branches-ignore: [dev, qa, prod]
   pull_request:
-    branches: [qa, prod]
+    branches: [dev, qa, prod]
 
 permissions:
   contents: read
