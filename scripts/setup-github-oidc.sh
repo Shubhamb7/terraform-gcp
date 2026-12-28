@@ -15,7 +15,7 @@ case "${1:-}" in
   *) echo "Usage: $0 nonprod|prod" >&2; exit 1 ;;
 esac
 
-REPO=Shubhamb7/terraform-gcp
+REPO=mycloudops-in/terraform-gcp
 BUCKET="gs://$PROJECT-tfstate"
 POOL=github
 PROVIDER=terraform-gcp
@@ -48,14 +48,19 @@ done
 gcloud iam workload-identity-pools describe "$POOL" --project="$PROJECT" --location=global >/dev/null 2>&1 ||
   gcloud iam workload-identity-pools create "$POOL" --project="$PROJECT" --location=global --display-name="GitHub Actions"
 
-# The condition rejects tokens from every other GitHub repo.
-gcloud iam workload-identity-pools providers describe "$PROVIDER" --workload-identity-pool="$POOL" \
-  --project="$PROJECT" --location=global >/dev/null 2>&1 ||
-  retry gcloud iam workload-identity-pools providers create-oidc "$PROVIDER" \
-    --workload-identity-pool="$POOL" --project="$PROJECT" --location=global \
-    --issuer-uri=https://token.actions.githubusercontent.com \
-    --attribute-mapping='google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref' \
-    --attribute-condition="assertion.repository == '$REPO'"
+# The condition rejects tokens from every other GitHub repo. An existing provider is updated,
+# so run this again after changing REPO.
+if gcloud iam workload-identity-pools providers describe "$PROVIDER" --workload-identity-pool="$POOL" \
+  --project="$PROJECT" --location=global >/dev/null 2>&1; then
+  provider_action=update-oidc
+else
+  provider_action=create-oidc
+fi
+retry gcloud iam workload-identity-pools providers "$provider_action" "$PROVIDER" \
+  --workload-identity-pool="$POOL" --project="$PROJECT" --location=global \
+  --issuer-uri=https://token.actions.githubusercontent.com \
+  --attribute-mapping='google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref' \
+  --attribute-condition="assertion.repository == '$REPO'"
 
 # Who can use each account
 retry gcloud iam service-accounts add-iam-policy-binding "$PLAN_SA" --project="$PROJECT" \
