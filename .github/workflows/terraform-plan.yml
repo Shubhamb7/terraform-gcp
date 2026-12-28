@@ -3,8 +3,6 @@ name: Terraform plan
 # Feature branches are planned against the environment whose files they contain.
 # Pull requests into dev, qa or prod are planned against that environment.
 on:
-  push:
-    branches-ignore: [dev, qa, prod]
   pull_request:
     branches: [dev, qa, prod]
 
