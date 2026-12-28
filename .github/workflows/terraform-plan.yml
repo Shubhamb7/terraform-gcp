@@ -1,7 +1,7 @@
 name: Terraform plan
 
 # Feature branches are planned against the environment whose files they contain.
-# Pull requests into qa or prod are planned against that environment.
+# Pull requests into dev, qa or prod are planned against that environment.
 on:
   push:
     branches-ignore: [dev, qa, prod]
@@ -31,6 +31,7 @@ jobs:
           persist-credentials: false
 
       - name: Select environment
+        id: target
         env:
           TARGET: ${{ github.base_ref }}
         run: |
@@ -42,12 +43,12 @@ jobs:
             fi
             TARGET="${files[0]%.tfbackend}"
           fi
-          echo "ENVIRONMENT=$TARGET" >> "$GITHUB_ENV"
+          echo "environment=$TARGET" >> "$GITHUB_OUTPUT"
           echo "Environment: $TARGET" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: ./.github/actions/terraform-init
         with:
-          environment: ${{ env.ENVIRONMENT }}
+          environment: ${{ steps.target.outputs.environment }}
           service_account: terraform-plan
 
       - name: Check formatting
@@ -57,4 +58,6 @@ jobs:
         run: terraform validate
 
       - name: Plan
+        env:
+          ENVIRONMENT: ${{ steps.target.outputs.environment }}
         run: terraform plan -lock=false -var-file="$ENVIRONMENT.tfvars"
