@@ -56,6 +56,7 @@ if gcloud iam workload-identity-pools providers describe "$PROVIDER" --workload-
 else
   provider_action=create-oidc
 fi
+
 retry gcloud iam workload-identity-pools providers "$provider_action" "$PROVIDER" \
   --workload-identity-pool="$POOL" --project="$PROJECT" --location=global \
   --issuer-uri=https://token.actions.githubusercontent.com \
@@ -65,6 +66,7 @@ retry gcloud iam workload-identity-pools providers "$provider_action" "$PROVIDER
 # Who can use each account
 retry gcloud iam service-accounts add-iam-policy-binding "$PLAN_SA" --project="$PROJECT" \
   --role=roles/iam.workloadIdentityUser --member="$POOL_PATH/attribute.repository/$REPO"
+
 for branch in $APPLY_BRANCHES; do
   retry gcloud iam service-accounts add-iam-policy-binding "$APPLY_SA" --project="$PROJECT" \
     --role=roles/iam.workloadIdentityUser --member="$POOL_PATH/attribute.environment/$branch"
@@ -74,14 +76,17 @@ done
 # account manages the bucket, including who has access to it.
 retry gcloud projects add-iam-policy-binding "$PROJECT" --condition=None \
   --role=roles/compute.networkViewer --member="serviceAccount:$PLAN_SA"
+
 # networkAdmin can't change firewall rules, so the apply account also needs securityAdmin.
 for role in roles/compute.networkAdmin roles/compute.securityAdmin; do
   retry gcloud projects add-iam-policy-binding "$PROJECT" --condition=None \
     --role="$role" --member="serviceAccount:$APPLY_SA"
 done
+
 for role in roles/storage.legacyBucketReader roles/storage.objectViewer; do
   retry gcloud storage buckets add-iam-policy-binding "$BUCKET" --role="$role" --member="serviceAccount:$PLAN_SA"
 done
+
 for role in roles/storage.legacyBucketOwner roles/storage.objectAdmin; do
   retry gcloud storage buckets add-iam-policy-binding "$BUCKET" --role="$role" --member="serviceAccount:$APPLY_SA"
 done
