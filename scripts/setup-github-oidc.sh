@@ -5,7 +5,7 @@
 # Usage: ./scripts/setup-github-oidc.sh nonprod|prod
 #
 #   terraform-plan:  read-only, usable from any branch of the repo
-#   terraform-apply: can change networks and state, usable only from that project's
+#   terraform-apply: can change networks, firewall rules and state, usable only from that project's
 #                    environment branches (dev and qa, or prod)
 set -euo pipefail
 
@@ -59,7 +59,7 @@ fi
 retry gcloud iam workload-identity-pools providers "$provider_action" "$PROVIDER" \
   --workload-identity-pool="$POOL" --project="$PROJECT" --location=global \
   --issuer-uri=https://token.actions.githubusercontent.com \
-  --attribute-mapping='google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref' \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref,attribute.environment=has(assertion.environment) ? assertion.environment : 'none'" \
   --attribute-condition="assertion.repository == '$REPO'"
 
 # Who can use each account
@@ -67,15 +67,18 @@ retry gcloud iam service-accounts add-iam-policy-binding "$PLAN_SA" --project="$
   --role=roles/iam.workloadIdentityUser --member="$POOL_PATH/attribute.repository/$REPO"
 for branch in $APPLY_BRANCHES; do
   retry gcloud iam service-accounts add-iam-policy-binding "$APPLY_SA" --project="$PROJECT" \
-    --role=roles/iam.workloadIdentityUser --member="$POOL_PATH/attribute.ref/refs/heads/$branch"
+    --role=roles/iam.workloadIdentityUser --member="$POOL_PATH/attribute.environment/$branch"
 done
 
 # What each account can do. Neither has permission to delete the state bucket, but the apply
 # account manages the bucket, including who has access to it.
 retry gcloud projects add-iam-policy-binding "$PROJECT" --condition=None \
   --role=roles/compute.networkViewer --member="serviceAccount:$PLAN_SA"
-retry gcloud projects add-iam-policy-binding "$PROJECT" --condition=None \
-  --role=roles/compute.networkAdmin --member="serviceAccount:$APPLY_SA"
+# networkAdmin can't change firewall rules, so the apply account also needs securityAdmin.
+for role in roles/compute.networkAdmin roles/compute.securityAdmin; do
+  retry gcloud projects add-iam-policy-binding "$PROJECT" --condition=None \
+    --role="$role" --member="serviceAccount:$APPLY_SA"
+done
 for role in roles/storage.legacyBucketReader roles/storage.objectViewer; do
   retry gcloud storage buckets add-iam-policy-binding "$BUCKET" --role="$role" --member="serviceAccount:$PLAN_SA"
 done

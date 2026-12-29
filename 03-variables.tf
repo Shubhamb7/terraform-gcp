@@ -38,6 +38,39 @@ variable "public_subnets" {
   }
 }
 
+variable "firewall_groups" {
+  description = "Firewall groups and the incoming traffic each one allows: group name => rule name => rule. Attach a group to a VM by adding the group name to the VM's network tags."
+  type = map(map(object({
+    protocol      = string
+    ports         = optional(list(string), [])
+    source_ranges = optional(list(string), [])
+    source_groups = optional(list(string), [])
+  })))
+
+  validation {
+    condition     = alltrue([for group in keys(var.firewall_groups) : can(regex("^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$", group))])
+    error_message = "Firewall group names must use lowercase letters, numbers and dashes, and start with a letter."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for rules in values(var.firewall_groups) : [
+        for rule in values(rules) : length(rule.source_ranges) + length(rule.source_groups) > 0
+      ]
+    ]))
+    error_message = "Every firewall rule needs source_ranges, source_groups or both."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for rules in values(var.firewall_groups) : [
+        for rule in values(rules) : [for group in rule.source_groups : contains(keys(var.firewall_groups), group)]
+      ]
+    ]))
+    error_message = "Every name in source_groups must be a group defined in firewall_groups."
+  }
+}
+
 variable "state_bucket_name" {
   description = "Name of the bucket holding this environment's state. Must match bucket in <env>.tfbackend."
   type        = string
