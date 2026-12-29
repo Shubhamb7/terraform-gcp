@@ -74,11 +74,13 @@ done
 # account manages the bucket, including who has access to it.
 retry gcloud projects add-iam-policy-binding "$PROJECT" --condition=None \
   --role=roles/compute.networkViewer --member="serviceAccount:$PLAN_SA"
+
 # networkAdmin can't change firewall rules, so the apply account also needs securityAdmin.
 for role in roles/compute.networkAdmin roles/compute.securityAdmin; do
   retry gcloud projects add-iam-policy-binding "$PROJECT" --condition=None \
     --role="$role" --member="serviceAccount:$APPLY_SA"
 done
+
 for role in roles/storage.legacyBucketReader roles/storage.objectViewer; do
   retry gcloud storage buckets add-iam-policy-binding "$BUCKET" --role="$role" --member="serviceAccount:$PLAN_SA"
 done
