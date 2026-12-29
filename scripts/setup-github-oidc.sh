@@ -17,8 +17,8 @@ esac
 
 REPO=mycloudops-source-code/terraform-gcp-network
 BUCKET="gs://$PROJECT-tfstate"
-POOL=github
-PROVIDER=terraform-gcp
+POOL=github-actions
+PROVIDER=terraform-gcp-network
 
 PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
 POOL_PATH="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL"
