@@ -1,4 +1,4 @@
-# terraform-gcp
+# terraform-gcp-network
 
 Terraform configuration for a VPC and subnet on Google Cloud, with separate state for dev, qa and prod.
 

@@ -15,7 +15,7 @@ case "${1:-}" in
   *) echo "Usage: $0 nonprod|prod" >&2; exit 1 ;;
 esac
 
-REPO=mycloudops-in/terraform-gcp
+REPO=mycloudops-source-code/terraform-gcp-network
 BUCKET="gs://$PROJECT-tfstate"
 POOL=github
 PROVIDER=terraform-gcp
